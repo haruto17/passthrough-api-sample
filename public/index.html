@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
+    <title>Passthrough API Sample</title>
+  </head>
+  <body>
+    <video autoplay playsinline></video>
+    <div id="resultArea"></div>
+    <button id="captureBtn">capture</button>
+  </body>
+  <script>
+    (async () => {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+
+      const camera = devices.find((device) =>
+        device.kind === "videoinput" &&
+        device.label === "camera 1, facing back"
+      );
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { deviceId: camera.deviceId },
+      });
+      const video = document.querySelector("video");
+      video.srcObject = stream;
+
+      captureBtn.addEventListener("click", async () => {
+        const track = stream.getVideoTracks()[0];
+        const imageCapture = new ImageCapture(track);
+        const bitmap = await imageCapture.grabFrame();
+        const canvas = document.createElement("canvas");
+        const scale = 0.5;
+        canvas.width = bitmap.width * scale;
+        canvas.height = bitmap.height * scale;
+        const context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        const base64Data = dataUrl.split(",")[1];
+
+        let response = await fetch("/search", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ image: base64Data }),
+        });
+        let result = await response.text();
+        document.getElementById("resultArea").textContent = result;
+      });
+    })();
+  </script>
+</html>
